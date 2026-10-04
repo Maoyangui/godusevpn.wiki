@@ -20,7 +20,7 @@ curl -fsSL https://raw.githubusercontent.com/Maoyangui/godusevpn/master/deploy/i
 | 只给本机看 | `godusevpn settings webListen=127.0.0.1:9800` |
 | 服务开关 | `godusevpn install \| start \| stop \| status \| uninstall` |
 
-> 面板对外监听时**必须**有密码;没设密码的话,非本机来的请求一律挡掉(本机与命令行照常)。
+> 面板**必须**有密码才能用;没设密码的话面板一律不给用,本机来的也一样(命令行走控制口,照常)。
 
 ## 文件放在哪
 
@@ -31,12 +31,14 @@ curl -fsSL https://raw.githubusercontent.com/Maoyangui/godusevpn/master/deploy/i
 | Entware(梅林等) | 对应 `/opt/etc/` 与 `/opt/var/lib/` |
 
 自启按初始化系统落地:systemd 单元、OpenWrt 的 procd 脚本、Entware 的 init.d 脚本。
+服务崩了 systemd / procd 会自己拉起;梅林没有这种机制,启动时挂一条每分钟的定时任务(`cru`)代替 ——
+`godusevpn stop` 主动停掉的不拉,再 `start` 或重启路由器后恢复。
 
 ## 本机模式(默认)
 
 TUN 只代理本机流量,与 Windows 相同。
 
-**远程 SSH 不会被切断**:连上后会给每个物理网卡地址加一条「回包走主表」的策略路由,本机对外服务(SSH、面板本身)的回包不进 TUN。
+**远程 SSH 不会被切断**:外部连进来的连接(SSH、面板本身)由连接跟踪认出来,它们的回包打上标记走原来的路由、不进 TUN;连上之前就开着的 SSH 会话也一样。只把套接字绑在物理网卡地址上往外连的程序(浏览器的 WebRTC 会这么做)照样走隧道,不会露出真实 IP。这一套要用 `nft`;系统里没有时退回按本机地址放行(服务日志里会写明),那种情况下绑物理地址的连接会绕开隧道。
 
 ## 网关模式
 
